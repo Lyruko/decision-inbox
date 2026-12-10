@@ -1,7 +1,8 @@
 {
   "name": "decision-inbox",
-  "description": "Park decisions that can wait as cards in a local folder, answer them in a calm web page, then sweep: Claude acts on your answers.",
-  "version": "0.1.0",
+  "displayName": "Decision inbox",
+  "description": "Park decisions that can wait as cards in a local folder, answer them in a calm web page or in chat, then sweep: Claude acts on your answers.",
+  "version": "0.2.0",
   "author": {
     "name": "Lyruko",
     "url": "https://github.com/Lyruko"
@@ -9,5 +10,12 @@
   "homepage": "https://lyruko.github.io/decision-inbox/",
   "repository": "https://github.com/Lyruko/decision-inbox",
   "license": "MIT",
-  "keywords": ["decisions", "inbox", "async", "human-in-the-loop", "workflow"]
+  "keywords": ["decisions", "inbox", "async", "human-in-the-loop", "workflow", "scheduled-tasks"],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/Lyruko/decision-inbox#readme",
+  "supportUrl": "https://github.com/Lyruko/decision-inbox/issues",
+  "privacyPolicyUrl": "https://github.com/Lyruko/decision-inbox#privacy",
+  "network": {
+    "hosts": ["lyruko.github.io"]
+  }
 }

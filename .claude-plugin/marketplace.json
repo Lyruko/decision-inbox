@@ -9,7 +9,7 @@
     {
       "name": "decision-inbox",
       "source": "./",
-      "description": "Park decisions that can wait as cards in a local folder, answer them in a calm web page, then sweep: Claude acts on your answers."
+      "description": "Park decisions that can wait as cards in a local folder, answer them in a calm web page or in chat, then sweep: Claude acts on your answers."
     }
   ]
 }

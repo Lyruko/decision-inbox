@@ -132,6 +132,7 @@ a{color:var(--accent)}
 .tags{display:flex;flex-wrap:wrap;gap:5px}
 .tag{font-size:12px;line-height:1.5;padding:1px 9px;border-radius:999px;color:var(--muted);border:1px solid var(--line);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag.new{color:var(--fg);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.tag.old{color:var(--fg);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
 .tag.inplan{color:var(--fg);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .facts{display:grid;gap:3px;font-size:14px;color:var(--muted)}
 .facts div{overflow-wrap:anywhere}
@@ -261,7 +262,7 @@ var TXT={
   reopen:function(n){return "Reopen “"+n+"”"},
   trySample:"Try sample cards",
   leaveSample:"Leave the sample",
-  themeLight:"Light theme",themeDark:"Dark theme",
+  themeLight:"Switch to light",themeDark:"Switch to dark",
   introTitle:"Decisions that can wait, in one calm list",
   introP1:"Your AI coding agent parks a question here instead of stopping your work. Each card says how long it takes you, what it unblocks, what happens if you leave it, and what the agent would pick.",
   introP2:"Nothing here is late. Answer when you have a moment. Then say “sweep” in Claude Code, and it acts on your answers.",
@@ -269,7 +270,7 @@ var TXT={
   howTitle:"How it works",
   how1:"Install the Decision inbox plugin in Claude Code. The setup guide has the two commands.",
   how2:"When a choice can wait, Claude writes a card to the decision-inbox folder in your home folder.",
-  how3:"Open that folder here. Answer the cards: yes, no, later, or your own words.",
+  how3:"Open that folder here and answer: yes, no, later, or your own words. Or answer in Claude Code, like “1 yes, 2 no”, even from your phone with Remote Control.",
   how4:"Say “sweep” in Claude Code, in the project folder. Claude acts on your answers and moves the cards to Done.",
   browserNote:"Chrome and Edge save your answers into the folder. Firefox and Safari can only read it: answer here, then copy your answers into Claude.",
   guide:"Setup guide on GitHub",
@@ -308,6 +309,8 @@ var TXT={
   showingAll:function(t){return "Showing all "+t},
   min:"min",
   isNew:"New",
+  waiting:function(n){return "Waiting "+n+" days"},
+  oldCount:function(n){return " "+n+(n===1?" card has":" cards have")+" waited over 2 weeks."},
   inPlan:function(n){return "In your plan · #"+n},
   added:function(a){return "Added "+a},
   today:"today",yesterday:"yesterday",daysAgo:function(n){return n+" days ago"},
@@ -315,7 +318,7 @@ var TXT={
   pick:"Claude's pick",result:"Claude did",sweepNote:"Note from the sweep",
   yes:"Yes, do it",yesTitle:"Do Claude's pick at the next sweep",no:"No",later:"Later",stillLater:"Still later",
   ownPh:"Or tell Claude what to do",ownLabel:function(t){return "Your own answer for: "+t},send:"Send",
-  details:"Details",hideDetails:"Hide details",copyPrompt:"Copy prompt",undo:"Undo",
+  details:"Details",hideDetails:"Hide details",copyPrompt:"Copy as prompt",copyPromptTitle:"Copy a prompt that asks Claude Code to decide this card with you now",undo:"Undo",
   dQuestion:"The question",dPick:"Claude's pick",dWhere:"Details in",dFolder:"Project folder",dFile:"Card file",dAnswered:"Answered",dDone:"Finished",
   words:{yes:"Do the pick",no:"Don't",later:"Later",other:"Your answer",done:"Done"},
   saved:{yes:"Saved for the next sweep",no:"Saved: don't",later:"Moved to Later",other:"Saved your answer",open:"The card is open again"},
@@ -351,6 +354,8 @@ function groupOf(v){return v.impact==="unblocks"||v.impact==="tidy"?v.impact:"be
 function bucket(st){return !st||st==="open"?"open":st==="later"?"later":st==="done"?"done":"answered"}
 function day(iso){var d=new Date(iso);return isNaN(d)?null:d}
 function ago(iso){var d=day(iso);if(!d)return "";var a=new Date(d),b=new Date();a.setHours(12,0,0,0);b.setHours(12,0,0,0);var n=Math.round((b-a)/864e5);return n<=0?t("today"):n===1?t("yesterday"):t("daysAgo",n)}
+function ageDays(iso){var d=day(iso);if(!d)return 0;return Math.floor((Date.now()-d.getTime())/864e5)}
+var OLD_DAYS=14;
 function isoDay(iso){var d=day(iso);return d?d.toLocaleDateString("en-CA"):""}
 function safeUrl(s){return /^https:\/\/[^\s]+$/i.test(s)?s:""}
 var PRI={unblocks:0,better:1,tidy:2};
@@ -508,7 +513,7 @@ function sampleCards(){
     {id:"sample-rename",title:"Rename utils.py to text_tools.py?",project:"weather-bot",area:"Clean-up",impact:"tidy",minutes:2,folder:base+"weather-bot",
       question:"utils.py now holds only text helpers. A clearer name helps the next reader.",
       pick:"Rename it and update the 4 imports.",why:"One small commit, and the tests cover all 4 imports.",
-      unblocks:"",ifLeft:"Nothing breaks. The name stays vague.",where:"src/utils.py",added:daysAgo(6),status:"open"},
+      unblocks:"",ifLeft:"Nothing breaks. The name stays vague.",where:"src/utils.py",added:daysAgo(18),status:"open"},
     {id:"sample-runner",title:"Upgrade the test runner to the new major version?",project:"weather-bot",area:"Tests",impact:"better",minutes:5,folder:base+"weather-bot",
       question:"The new version runs the tests 40% faster. Two config keys were renamed.",
       pick:"Upgrade and rename the two keys.",why:"The changelog lists no other breaking change for this project.",
@@ -610,7 +615,8 @@ function renderSummary(){
   var st=$("sumStack"),lg=$("sumLegend");st.textContent="";lg.textContent="";
   if(!open.length){$("sumTotal").textContent="";$("sumSub").textContent=t("sumClear")+(waiting?t("sumWaiting",waiting):"");st.hidden=true;return}
   st.hidden=false;
-  $("sumTotal").textContent=t("sumTotal",tot);$("sumSub").textContent=t("sumSub",open.length)+(waiting?" ·"+t("sumWaiting",waiting):"");
+  var old=open.filter(function(c){return ageDays(view(c).added)>OLD_DAYS}).length;
+  $("sumTotal").textContent=t("sumTotal",tot);$("sumSub").textContent=t("sumSub",open.length)+(waiting?" ·"+t("sumWaiting",waiting):"")+(old?(waiting?"":" ·")+t("oldCount",old):"");
   ["unblocks","better","tidy"].forEach(function(g){
     var gs=open.filter(function(c){return groupOf(view(c))===g});if(!gs.length)return;
     var gm=gs.reduce(function(s,c){return s+mins(view(c))},0);
@@ -675,7 +681,9 @@ function card(c){
   if(S.planIds[c.id])tags.appendChild(el("span","tag inplan",t("inPlan",S.planIds[c.id])));
   if(S.proj==="all"&&str(v.project))tags.appendChild(el("span","tag",str(v.project)));
   if(str(v.area))tags.appendChild(el("span","tag",str(v.area)));
-  if(v.added){var ad=el("span","tag",t("added",ago(v.added)));ad.title=isoDay(v.added);tags.appendChild(ad)}
+  var age=ageDays(v.added);
+  if((b==="open"||st==="later")&&age>OLD_DAYS){var od=el("span","tag old",t("waiting",age));od.title=t("added",isoDay(v.added));tags.appendChild(od)}
+  else if(v.added){var ad=el("span","tag",t("added",ago(v.added)));ad.title=isoDay(v.added);tags.appendChild(ad)}
   head.appendChild(tags);top.appendChild(head);a.appendChild(top);
 
   if(st==="done"&&str(v.result)){var rs=el("div","result");rs.appendChild(el("span","lbl",t("result")));rs.appendChild(document.createTextNode(str(v.result)));a.appendChild(rs)}
@@ -714,7 +722,7 @@ function card(c){
     acts.appendChild(yes);acts.appendChild(no);acts.appendChild(later);
     if(st==="later"&&str(v.answer))acts.appendChild(el("span","quote","“"+str(v.answer)+"”"));
     own.appendChild(inp);own.appendChild(send);
-    var cp=el("button","lnk",t("copyPrompt"));cp.type="button";cp.onclick=function(){copy(t("promptText",Object.assign({},v,{title:title}),c.file),box)};tools.appendChild(cp);
+    var cp=el("button","lnk",t("copyPrompt"));cp.type="button";cp.title=t("copyPromptTitle");cp.onclick=function(){copy(t("promptText",Object.assign({},v,{title:title}),c.file),box)};tools.appendChild(cp);
     tools.appendChild(dt);acts.appendChild(tools);a.appendChild(acts);a.appendChild(own);
   }else{
     acts.appendChild(el("span","pill st-"+(t("words")[st]?st:"other"),t("words")[st]||st));
