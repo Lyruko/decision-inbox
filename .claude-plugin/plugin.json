@@ -1,0 +1,13 @@
+{
+  "name": "decision-inbox",
+  "description": "Park decisions that can wait as cards in a local folder, answer them in a calm web page, then sweep: Claude acts on your answers.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Lyruko",
+    "url": "https://github.com/Lyruko"
+  },
+  "homepage": "https://lyruko.github.io/decision-inbox/",
+  "repository": "https://github.com/Lyruko/decision-inbox",
+  "license": "MIT",
+  "keywords": ["decisions", "inbox", "async", "human-in-the-loop", "workflow"]
+}

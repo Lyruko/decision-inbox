@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Decision inbox</title>
+<meta name="description" content="A calm inbox for the decisions your AI coding agent parks for you. No server: it reads and writes one folder on your computer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E1620'/%3E%3Cpath d='M6 17h6l2 4h4l2-4h6' fill='none' stroke='%236CB4EE' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M11 11l3 3 6-6' fill='none' stroke='%236FC2B0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0E1620;--panel:#15202B;--panel2:#1B2733;--fg:#EAF0F5;--muted:#8C9AA8;--line:#2A353F;--accent:#6CB4EE;
+  --g-unblocks:#6FC2B0;--g-better:#6CB4EE;--g-tidy:#D9B86A;--ok:#5FD08A;--bad:#EC7E7E;--warn:#F2C14E;--done:#A3B4C6;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;--r:10px;color-scheme:dark}
+:root[data-theme="light"]{--bg:#F4F2EC;--panel:#FFFFFF;--panel2:#F9F8F4;--fg:#141413;--muted:#5F5E59;--line:#DEDBD0;--accent:#2F6DB5;
+  --g-unblocks:#2F7A68;--g-better:#2F6DB5;--g-tidy:#8A6400;--ok:#2D6636;--bad:#9A2E2E;--warn:#8A5A00;--done:#4F6C8A;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{display:grid;gap:16px;padding:clamp(12px,2.4vw,32px);padding-bottom:64px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--r) * 1.3);padding:16px 18px}
+
+/* top bar */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.brand svg{width:30px;height:30px;flex:none}
+.brand h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.src{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.src b{color:var(--fg);font-weight:500}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.b{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 13px;font-size:14px;line-height:1.35;transition:background .15s}
+.b:hover{background:color-mix(in srgb,var(--fg) 9%,var(--panel2))}
+.b:disabled{opacity:.5;cursor:default}
+.b.main{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--panel2));font-weight:500}
+.b.main:hover{background:color-mix(in srgb,var(--accent) 30%,var(--panel2))}
+.b.yes{border-color:color-mix(in srgb,var(--ok) 70%,var(--line));background:color-mix(in srgb,var(--ok) 20%,var(--panel2));font-weight:500}
+.b.yes:hover{background:color-mix(in srgb,var(--ok) 30%,var(--panel2))}
+.lnk{border:0;background:none;color:var(--muted);font-size:13.5px;font-weight:500;padding:5px 8px;border-radius:7px}
+.lnk:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 7%,transparent)}
+
+/* intro */
+.intro{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 32px;padding:22px 24px}
+.intro h2{margin:0 0 8px;font-size:24px;font-weight:600;line-height:1.25}
+.intro p{margin:0 0 10px;color:var(--muted);max-width:68ch}
+.intro ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.intro ol li::marker{color:var(--accent);font-weight:600}
+.intro .acts{margin-top:14px}
+.intro .note{font-size:13.5px;border-left:3px solid var(--g-unblocks);padding-left:10px;margin-top:12px;color:var(--muted)}
+.intro code,.foot code,.details code{font-family:var(--mono);font-size:.92em;background:color-mix(in srgb,var(--fg) 8%,transparent);padding:0 5px;border-radius:5px;overflow-wrap:anywhere}
+.how h3{margin:0 0 10px;font-size:15px;font-weight:600}
+@media (max-width:820px){.intro{grid-template-columns:minmax(0,1fr)}}
+
+/* messages */
+.msg{margin:0;font-size:14px;color:var(--muted)}
+.msg:empty{display:none}
+.msg.err{color:var(--bad)}
+.msg .b{margin-left:10px}
+
+/* summary */
+.summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:center}
+.sum-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.sum-h .big{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+.sum-h .sub{color:var(--muted)}
+.stack{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--fg) 8%,transparent);margin-top:10px}
+.stack span{display:block;height:100%;background:var(--gc);min-width:3px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:13.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:9px;height:9px;border-radius:50%;background:var(--gc)}
+.legend b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+.summary .acts{justify-content:flex-end}
+@media (max-width:720px){.summary{grid-template-columns:minmax(0,1fr)}.summary .acts{justify-content:flex-start}}
+.g-unblocks{--gc:var(--g-unblocks)}.g-better{--gc:var(--g-better)}.g-tidy{--gc:var(--g-tidy)}
+
+/* bar */
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--r) * 1.3)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:500;color:var(--muted)}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-pressed="true"]{color:var(--fg);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel2))}
+.tabs .n{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--fg) 10%,transparent)}
+.spacer{flex:1 1 0}
+.field{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.field select,.search input{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 9px;font-size:14px;color:var(--fg)}
+.field.on select{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.search{display:flex;align-items:center;gap:6px}
+.search input{width:200px;max-width:52vw}
+.search kbd{font:12px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.shown{width:100%;font-size:13px;color:var(--muted)}
+.shown:empty{display:none}
+.shown b{color:var(--fg);font-weight:600}
+@media (max-width:720px){.bar{position:static}.search,.field{width:100%}.field span{min-width:84px}.field select,.search input{flex:1;width:auto;max-width:none}}
+
+/* banner and plan */
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:11px 16px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--warn) 55%,var(--line));background:color-mix(in srgb,var(--warn) 10%,var(--panel));font-size:14px}
+.banner p{margin:0;flex:1 1 320px}
+.plan{display:grid;gap:9px;border-color:color-mix(in srgb,var(--ok) 50%,var(--line))}
+.plan-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.plan-h strong{font-size:18px;font-weight:600}
+.plan-h span{color:var(--muted);font-size:13.5px}
+.track{display:flex;gap:3px;height:34px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.track button{border:0;min-width:8px;padding:0 8px;text-align:left;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;color:var(--fg);background:color-mix(in srgb,var(--gc) 42%,var(--panel2))}
+.track button:hover{background:color-mix(in srgb,var(--gc) 60%,var(--panel2))}
+.track .free{flex:1;display:flex;align-items:center;justify-content:flex-end;padding-right:10px;font-size:12px;color:var(--muted)}
+
+/* list */
+.list{display:grid;gap:14px}
+.gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:6px}
+.gh h2{margin:0;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}
+.gh h2::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--gc)}
+.gh .sub{color:var(--muted);font-size:13.5px}
+.gh .tot{margin-left:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:999px;padding:1px 10px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:1240px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.empty{padding:18px 20px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r)}
+.more{margin:0;color:var(--muted);font-size:13.5px}
+
+/* card */
+.card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px 16px 13px 19px;background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--r) * 1.2);box-shadow:inset 4px 0 0 var(--gc);scroll-margin-top:90px}
+.card.s-done{--gc:var(--done)}
+.ctop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.mins{min-width:54px;text-align:center;padding:5px 6px;border-radius:8px;border:1px solid color-mix(in srgb,var(--gc) 55%,var(--line));background:color-mix(in srgb,var(--gc) 12%,transparent);line-height:1.1}
+.mins b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.mins small{font-size:11px;color:var(--muted)}
+.chead{display:grid;gap:6px;min-width:0}
+.title{margin:0;font-size:16.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:12px;line-height:1.5;padding:1px 9px;border-radius:999px;color:var(--muted);border:1px solid var(--line);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag.new{color:var(--fg);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.tag.inplan{color:var(--fg);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.facts{display:grid;gap:3px;font-size:14px;color:var(--muted)}
+.facts div{overflow-wrap:anywhere}
+.facts b{font-weight:500;color:var(--fg)}
+.pick,.result,.snote{padding:9px 12px;border-radius:8px;font-size:14.5px;overflow-wrap:anywhere;border:1px solid color-mix(in srgb,var(--gc) 40%,var(--line));background:color-mix(in srgb,var(--gc) 9%,transparent)}
+.pick .lbl,.result .lbl,.snote .lbl{display:block;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;color:var(--gc)}
+.pick .why{color:var(--muted)}
+.result{--gc:var(--done)}
+.snote{--gc:var(--warn)}
+.row-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto}
+.tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:2px}
+.own{display:flex;gap:8px}
+.own input{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 10px;font-size:14px}
+.own input::placeholder,.search input::placeholder{color:var(--muted)}
+.pill{font-size:13px;font-weight:500;border-radius:999px;padding:2px 11px;color:var(--fg);border:1px solid var(--st);background:color-mix(in srgb,var(--st) 18%,transparent)}
+.st-yes,.st-other{--st:var(--ok)}.st-no{--st:var(--bad)}.st-later{--st:var(--warn)}.st-done{--st:var(--done)}
+.quote{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.details{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.drow{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;font-size:14px}
+.drow>span:first-child{color:var(--muted)}
+.drow>span:last-child{overflow-wrap:anywhere;white-space:pre-wrap}
+.mono{font-family:var(--mono);font-size:13px}
+.copybox{width:100%;min-height:120px;font:13px/1.5 var(--mono);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.card.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%,35%{box-shadow:inset 4px 0 0 var(--gc),0 0 0 2px var(--accent)}100%{box-shadow:inset 4px 0 0 var(--gc)}}
+@media (max-width:520px){.drow{grid-template-columns:minmax(0,1fr);gap:0}.tools{margin-left:0}}
+
+/* footer, toast */
+.foot{font-size:13px;color:var(--muted);max-width:100ch;display:grid;gap:4px}
+.foot p{margin:0}
+.toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:20px;z-index:20;transform:translateY(160%);opacity:0;display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100vw - 24px));padding:10px 12px 10px 16px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:14px;transition:transform .3s,opacity .3s}
+.toast.show{transform:none;opacity:1}
+.toast.err{border-color:var(--bad)}
+.toast span{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.toast,.b{transition:none}.card.flash{animation:none}}
+@media print{.top .acts,.bar,.toast,.row-acts,.banner{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#15202B"/><path d="M6 17h6l2 4h4l2-4h6" fill="none" stroke="#6CB4EE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 11l3 3 6-6" fill="none" stroke="#6FC2B0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1 data-t="appName"></h1>
+    </div>
+    <div class="src" id="src" role="status"></div>
+    <div class="acts">
+      <button type="button" class="b" id="reopenBtn" hidden></button>
+      <button type="button" class="b" id="openBtn" data-t="openFolder"></button>
+      <button type="button" class="b" id="sampleBtn" data-t="trySample"></button>
+      <button type="button" class="b" id="themeBtn"></button>
+    </div>
+  </header>
+
+  <section class="panel intro" id="intro" aria-labelledby="intro-h">
+    <div>
+      <h2 id="intro-h" data-t="introTitle"></h2>
+      <p data-t="introP1"></p>
+      <p data-t="introP2"></p>
+      <div class="acts">
+        <button type="button" class="b main" id="openBtn2" data-t="openFolder"></button>
+        <button type="button" class="b" id="sampleBtn2" data-t="trySample"></button>
+      </div>
+      <p class="note" data-t="privacy"></p>
+    </div>
+    <div class="how">
+      <h3 data-t="howTitle"></h3>
+      <ol>
+        <li data-t="how1"></li>
+        <li data-t="how2"></li>
+        <li data-t="how3"></li>
+        <li data-t="how4"></li>
+      </ol>
+      <p class="note" data-t="browserNote"></p>
+      <p><a id="guideLink" href="https://github.com/Lyruko/decision-inbox#install" rel="noopener" target="_blank" data-t="guide"></a></p>
+    </div>
+  </section>
+
+  <p class="msg" id="msg" role="status"></p>
+
+  <section class="panel summary" id="summary" aria-label="Open decisions" hidden>
+    <div>
+      <div class="sum-h"><span class="big" id="sumTotal"></span><span class="sub" id="sumSub"></span></div>
+      <div class="stack" id="sumStack"></div>
+      <div class="legend" id="sumLegend"></div>
+    </div>
+    <div class="acts">
+      <button type="button" class="b yes" data-plan="15" data-t="plan15"></button>
+      <button type="button" class="b" data-plan="60" data-t="plan60"></button>
+    </div>
+  </section>
+
+  <div class="bar" id="bar" hidden>
+    <div class="tabs" role="group" aria-label="View" id="tabs">
+      <button type="button" data-tab="open"><span data-t="tabOpen"></span><span class="n" data-count="open"></span></button>
+      <button type="button" data-tab="answered"><span data-t="tabAnswered"></span><span class="n" data-count="answered"></span></button>
+      <button type="button" data-tab="later"><span data-t="tabLater"></span><span class="n" data-count="later"></span></button>
+      <button type="button" data-tab="done"><span data-t="tabDone"></span><span class="n" data-count="done"></span></button>
+    </div>
+    <span class="spacer"></span>
+    <label class="field" id="projField"><span data-t="project"></span><select id="projSel"></select></label>
+    <label class="field" id="timeField"><span data-t="timeHave"></span><select id="timeSel"></select></label>
+    <label class="search"><span class="sr" data-t="search"></span><input type="search" id="q" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
+    <div class="shown" id="shown"></div>
+  </div>
+
+  <div class="banner" id="banner" hidden></div>
+  <section class="panel plan" id="plan" aria-label="Cards that fit your time" hidden></section>
+  <div class="list" id="list"></div>
+
+  <footer class="foot">
+    <p data-t="footPrivacy"></p>
+    <p><a href="https://github.com/Lyruko/decision-inbox" rel="noopener" target="_blank" data-t="footSource"></a> · <a href="https://github.com/Lyruko/decision-inbox/blob/main/docs/card-format.md" rel="noopener" target="_blank" data-t="footFormat"></a> · <span data-t="footLicence"></span></p>
+  </footer>
+</div>
+<input type="file" id="dirInput" webkitdirectory multiple hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastTx"></span><button type="button" class="b" id="toastUndo" hidden></button></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- words: every visible string is here, so the page can be translated ---------- */
+var TXT={
+  appName:"Decision inbox",
+  openFolder:"Open inbox folder",
+  reopen:function(n){return "Reopen “"+n+"”"},
+  trySample:"Try sample cards",
+  leaveSample:"Leave the sample",
+  themeLight:"Light theme",themeDark:"Dark theme",
+  introTitle:"Decisions that can wait, in one calm list",
+  introP1:"Your AI coding agent parks a question here instead of stopping your work. Each card says how long it takes you, what it unblocks, what happens if you leave it, and what the agent would pick.",
+  introP2:"Nothing here is late. Answer when you have a moment. Then say “sweep” in Claude Code, and it acts on your answers.",
+  privacy:"Nothing leaves your computer. This page has no server and makes no network requests. It reads and writes only the folder you pick.",
+  howTitle:"How it works",
+  how1:"Install the Decision inbox plugin in Claude Code. The setup guide has the two commands.",
+  how2:"When a choice can wait, Claude writes a card to the decision-inbox folder in your home folder.",
+  how3:"Open that folder here. Answer the cards: yes, no, later, or your own words.",
+  how4:"Say “sweep” in Claude Code, in the project folder. Claude acts on your answers and moves the cards to Done.",
+  browserNote:"Chrome and Edge save your answers into the folder. Firefox and Safari can only read it: answer here, then copy your answers into Claude.",
+  guide:"Setup guide on GitHub",
+  plan15:"Plan my next 15 minutes",plan60:"Plan an hour",
+  tabOpen:"Open",tabAnswered:"Answered",tabLater:"Later",tabDone:"Done",
+  project:"Project",allProjects:"All projects",timeHave:"Time I have",anyTime:"Any time",
+  upTo:function(m){return "Up to "+fmtMin(m)},
+  search:"Search the cards",searchPh:"Search",
+  footPrivacy:"No server, no tracking, no network requests. Your cards stay in your folder.",
+  footSource:"Source on GitHub",footFormat:"Card format",footLicence:"MIT licence",
+  srcFolder:function(n,t){return ["Folder ",n," · updated ",t]},
+  srcRead:function(n){return ["Folder ",n," · read only"]},
+  srcSample:"Sample cards · nothing is saved",
+  loading:"Reading the folder…",
+  noCards:function(n){return "“"+n+"” has no cards folder. Pick your decision-inbox folder, or start a new inbox here."},
+  createHere:"Start a new inbox here",
+  pickFail:function(m){return "The folder did not open: "+m},
+  permLost:"The page lost access to the folder.",
+  permDenied:"Access was not given, so the folder stays closed.",
+  readFail:function(m){return "The folder could not be read: "+m},
+  badFiles:function(n){return n+(n===1?" card file could not be read. It is not valid JSON or has no title.":" card files could not be read. They are not valid JSON or have no title.")},
+  roNone:"No card files found. Pick the decision-inbox folder, or its cards folder.",
+  roBanner:"This browser can only read the folder. Your answers stay in this browser until Claude applies them.",
+  copyAnswers:function(n){return "Copy "+n+(n===1?" answer":" answers")+" for Claude"},
+  roRefresh:"Open again to refresh",
+  sampleBanner:"These are sample cards. Try the buttons: nothing is saved, and nothing leaves this page.",
+  copied:"Copied. Paste it into Claude Code.",
+  copyBlocked:"Copying is blocked here. Select the text below and copy it.",
+  sumTotal:function(m){return fmtMin(m)},
+  sumSub:function(n){return "of your time across "+n+(n===1?" open card":" open cards")},
+  sumClear:"All clear. Nothing waits for you.",
+  sumWaiting:function(n){return " "+n+(n===1?" answer waits":" answers wait")+" for the next sweep."},
+  groups:{unblocks:["Unblocks other work","Other work waits on these"],better:["Makes something better","Nothing waits on these"],tidy:["Tidy-up","Housekeeping"]},
+  cardsMin:function(n,m){return n+(n===1?" card · ":" cards · ")+fmtMin(m)},
+  showing:function(s,t){return ["Showing ",String(s)," of "+t]},
+  showingAll:function(t){return "Showing all "+t},
+  min:"min",
+  isNew:"New",
+  inPlan:function(n){return "In your plan · #"+n},
+  added:function(a){return "Added "+a},
+  today:"today",yesterday:"yesterday",daysAgo:function(n){return n+" days ago"},
+  unblocks:"Unblocks:",blocksNothing:"Blocks nothing.",ifLeft:"If left:",
+  pick:"Claude's pick",result:"Claude did",sweepNote:"Note from the sweep",
+  yes:"Yes, do it",yesTitle:"Do Claude's pick at the next sweep",no:"No",later:"Later",stillLater:"Still later",
+  ownPh:"Or tell Claude what to do",ownLabel:function(t){return "Your own answer for: "+t},send:"Send",
+  details:"Details",hideDetails:"Hide details",copyPrompt:"Copy prompt",undo:"Undo",
+  dQuestion:"The question",dPick:"Claude's pick",dWhere:"Details in",dFolder:"Project folder",dFile:"Card file",dAnswered:"Answered",dDone:"Finished",
+  words:{yes:"Do the pick",no:"Don't",later:"Later",other:"Your answer",done:"Done"},
+  saved:{yes:"Saved for the next sweep",no:"Saved: don't",later:"Moved to Later",other:"Saved your answer",open:"The card is open again"},
+  savedSample:"Saved in this sample only",
+  savedLocal:"Saved in this browser. Copy your answers for Claude when you are done.",
+  notSaved:function(m){return "Not saved: "+m+". Try again."},
+  typeFirst:"Type your answer first, then press Send.",
+  emptyOpen:"Nothing waits for you here. Claude adds a card when a choice can wait.",
+  emptyAnswered:"No answers wait for a sweep.",emptyLater:"No cards parked for later.",emptyDone:"Finished cards land here, newest first, with what Claude did.",
+  emptySearch:function(q){return "No card matches “"+q+"”."},
+  emptyTime:function(m){return "No card fits in "+fmtMin(m)+". Pick more time to see the rest."},
+  moreTime:function(n,m){return n+(n===1?" more card needs":" more cards need")+" more than "+fmtMin(m)+"."},
+  hWaiting:"Waiting for the next sweep",hWaitingSub:"oldest answer first",hDone:"Finished",hDoneSub:"newest first",hLater:"Parked for later",hLaterSub:"oldest first",
+  planHead:function(m){return "Your "+fmtMin(m)},
+  planSub:function(n,u,m){return n+(n===1?" card fits, ":" cards fit, ")+fmtMin(u)+" of "+fmtMin(m)+". Cards that unblock other work come first. Click one to jump to it."},
+  planNone:function(m){return "No open card fits in "+fmtMin(m)+"."},
+  planFree:function(m){return fmtMin(m)+" free"},
+  answersHead:"Decision inbox answers. For each line, write the answer into the card file in my decision-inbox folder (status, answer, answeredAt), then run the sweep (/decision-inbox:sweep).",
+  promptText:function(v,file){return "Decision inbox card “"+v.title+"” (file cards/"+file+(v.project?", project "+v.project:"")+").\n\nThe question: "+(v.question||v.title)+"\nYour earlier pick: "+(v.pick||"none")+(v.why?" "+v.why:"")+(v.where?"\nDetails are in: "+v.where:"")+"\n\nHelp me decide now. Check the details first, then give me one recommendation. If I agree, do the work. Then mark the card done in my decision-inbox folder with doneAt and a one-line result."}
+};
+function t(k){var v=TXT[k];if(typeof v==="function")return v.apply(null,[].slice.call(arguments,1));return v==null?k:v}
+
+/* ---------- small helpers ---------- */
+var $=function(id){return document.getElementById(id)};
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function parts(p,arr){arr.forEach(function(x,i){if(i%2)p.appendChild(el("b",null,x));else if(x)p.appendChild(document.createTextNode(x))});return p}
+function str(x){return typeof x==="string"?x.trim():""}
+function store(k,v){try{localStorage.setItem("di-"+k,v)}catch(e){}}
+function recall(k){try{return localStorage.getItem("di-"+k)}catch(e){return null}}
+function fmtMin(m){m=Math.round(m);if(m<60)return m+" min";var h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+r+" min":"")}
+function mins(v){var m=Number(v.minutes);return m>0&&isFinite(m)?Math.min(m,600):15}
+function groupOf(v){return v.impact==="unblocks"||v.impact==="tidy"?v.impact:"better"}
+function bucket(st){return !st||st==="open"?"open":st==="later"?"later":st==="done"?"done":"answered"}
+function day(iso){var d=new Date(iso);return isNaN(d)?null:d}
+function ago(iso){var d=day(iso);if(!d)return "";var a=new Date(d),b=new Date();a.setHours(12,0,0,0);b.setHours(12,0,0,0);var n=Math.round((b-a)/864e5);return n<=0?t("today"):n===1?t("yesterday"):t("daysAgo",n)}
+function isoDay(iso){var d=day(iso);return d?d.toLocaleDateString("en-CA"):""}
+function safeUrl(s){return /^https:\/\/[^\s]+$/i.test(s)?s:""}
+var PRI={unblocks:0,better:1,tidy:2};
+
+/* ---------- state ---------- */
+var S={mode:"none",root:null,dir:null,saved:null,cards:[],bad:0,updated:null,tab:"open",time:0,proj:"all",q:"",
+  open:{},drafts:{},planIds:{},local:{},prevSeen:null,busy:false,sig:"",copyText:""};
+(function(){
+  var tm=parseInt(recall("time"),10);if([0,2,5,15,30,60].indexOf(tm)>=0)S.time=tm;
+  S.proj=recall("project")||"all";
+  try{S.local=JSON.parse(recall("local")||"{}")||{}}catch(e){S.local={}}
+})();
+
+/* ---------- theme ---------- */
+function applyTheme(th){document.documentElement.setAttribute("data-theme",th);$("themeBtn").textContent=th==="light"?t("themeDark"):t("themeLight")}
+var theme=recall("theme")==="light"?"light":"dark";applyTheme(theme);
+$("themeBtn").onclick=function(){theme=theme==="light"?"dark":"light";store("theme",theme);applyTheme(theme)};
+
+/* ---------- static words ---------- */
+Array.prototype.forEach.call(document.querySelectorAll("[data-t]"),function(e){e.textContent=t(e.getAttribute("data-t"))});
+$("q").placeholder=t("searchPh");
+
+/* ---------- toast and messages ---------- */
+var toastTimer=0,toastUndo=null;
+function toast(msg,undo,err){
+  $("toastTx").textContent=msg;$("toast").classList.toggle("err",!!err);
+  toastUndo=undo||null;$("toastUndo").hidden=!undo;$("toastUndo").textContent=t("undo");
+  $("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){$("toast").classList.remove("show")},undo||err?7000:3500);
+}
+$("toastUndo").onclick=function(){var u=toastUndo;toastUndo=null;$("toast").classList.remove("show");if(u)u()};
+function msg(text,err,btnLabel,act){
+  var m=$("msg");m.textContent=text||"";m.classList.toggle("err",!!err);
+  if(btnLabel){var b=el("button","b",btnLabel);b.type="button";b.onclick=act;m.appendChild(b)}
+}
+
+/* ---------- saved folder handle (Chrome and Edge keep it between visits) ---------- */
+function idb(){return new Promise(function(res,rej){try{var r=indexedDB.open("decision-inbox",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}})}
+function idbGet(k){return idb().then(function(db){return new Promise(function(res,rej){var q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})})}
+function idbSet(k,v){return idb().then(function(db){return new Promise(function(res,rej){var tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=function(){res()};tx.onerror=function(){rej(tx.error)}})})}
+
+/* ---------- cards from files ---------- */
+var cache={};
+function norm(file,v,mtime,size){
+  if(!v||typeof v!=="object"||Array.isArray(v)||!str(v.title))return {bad:true,mtime:mtime,size:size};
+  return {id:str(v.id)||file.replace(/\.json$/i,""),file:file,v:v,mtime:mtime,size:size};
+}
+function view(c){
+  if(S.mode==="readonly"){var a=S.local[c.id],st=c.v.status||"open";if(a&&(st==="open"||st==="later"))return Object.assign({},c.v,a)}
+  return c.v;
+}
+function sigOf(){return S.cards.map(function(c){return c.file+":"+c.mtime+":"+c.size}).sort().join("|")+"#"+S.bad}
+
+async function useRoot(root){
+  var dir=null;
+  try{dir=await root.getDirectoryHandle("cards")}catch(e){}
+  if(!dir&&root.name==="cards")dir=root;
+  if(!dir){
+    msg(t("noCards",root.name),false,t("createHere"),async function(){
+      try{var d=await root.getDirectoryHandle("cards",{create:true});startFolder(root,d)}catch(e){msg(t("readFail",e&&e.message||e),true)}
+    });
+    return;
+  }
+  startFolder(root,dir);
+}
+function startFolder(root,dir){
+  S.mode="folder";S.root=root;S.dir=dir;S.saved=root;cache={};S.cards=[];S.sig="";S.prevSeen=null;
+  idbSet("root",root).catch(function(){});
+  msg(t("loading"));
+  refresh();
+}
+async function refresh(){
+  if(S.mode!=="folder"||S.busy)return;S.busy=true;
+  try{
+    var seen={},list=[],bad=0;
+    for await (var entry of S.dir.entries()){
+      var name=entry[0],h=entry[1];
+      if(h.kind!=="file"||!/\.json$/i.test(name)||name.charAt(0)===".")continue;
+      seen[name]=1;
+      var f=await h.getFile(),c=cache[name];
+      if(!c||c.mtime!==f.lastModified||c.size!==f.size){
+        try{c=norm(name,JSON.parse(await f.text()),f.lastModified,f.size)}catch(e){c={bad:true,mtime:f.lastModified,size:f.size}}
+        cache[name]=c;
+      }
+      if(c.bad)bad++;else list.push(c);
+    }
+    Object.keys(cache).forEach(function(k){if(!seen[k])delete cache[k]});
+    S.cards=list;S.bad=bad;S.updated=new Date();
+    if($("msg").textContent===t("loading"))msg("");
+    var sig=sigOf();
+    if(sig!==S.sig){S.sig=sig;render()}else renderSrc();
+  }catch(e){
+    if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError")){S.mode="none";render();msg(t("permLost"),true,t("reopen",S.saved?S.saved.name:""),reopen)}
+    else if(e&&e.name==="NotFoundError"){S.mode="none";render();msg(t("readFail",e.message),true)}
+    else msg(t("readFail",e&&e.message||e),true);
+  }finally{S.busy=false}
+}
+setInterval(function(){if(!document.hidden)refresh()},4000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)refresh()});
+
+async function pickFolder(){
+  if(!("showDirectoryPicker" in window)){$("dirInput").click();return}
+  var h;
+  try{h=await window.showDirectoryPicker({id:"decision-inbox",mode:"readwrite"})}
+  catch(e){if(e&&e.name==="AbortError")return;msg(t("pickFail",e&&e.message||e),true);return}
+  useRoot(h);
+}
+async function reopen(){
+  var h=S.saved;if(!h)return;
+  try{var p=await h.requestPermission({mode:"readwrite"});if(p!=="granted"){msg(t("permDenied"),true);return}useRoot(h)}
+  catch(e){msg(t("pickFail",e&&e.message||e),true)}
+}
+$("openBtn").onclick=$("openBtn2").onclick=pickFolder;
+$("reopenBtn").onclick=reopen;
+
+/* read-only: browsers without folder write access */
+$("dirInput").addEventListener("change",async function(){
+  var files=[].slice.call(this.files||[]).filter(function(f){var p=f.webkitRelativePath||f.name;return /\.json$/i.test(f.name)&&/(^|\/)cards\/[^\/]+$/.test(p)});
+  var rootName=((this.files&&this.files[0]&&this.files[0].webkitRelativePath)||"").split("/")[0]||"folder";
+  this.value="";
+  if(!files.length){msg(t("roNone"),true);return}
+  var list=[],bad=0;
+  for(var i=0;i<files.length;i++){var f=files[i],c;try{c=norm(f.name,JSON.parse(await f.text()),f.lastModified,f.size)}catch(e){c={bad:true}}if(c.bad)bad++;else list.push(c)}
+  S.mode="readonly";S.root={name:rootName};S.dir=null;S.cards=list;S.bad=bad;S.updated=new Date();S.prevSeen=null;msg("");
+  var ids={};list.forEach(function(c){ids[c.id]=1});
+  Object.keys(S.local).forEach(function(id){var c=list.filter(function(x){return x.id===id})[0];if(c&&bucket(c.v.status)!=="open"&&c.v.status!=="later")delete S.local[id]});
+  store("local",JSON.stringify(S.local));
+  render();
+});
+
+/* ---------- sample cards ---------- */
+function daysAgo(n,h){var d=new Date();d.setDate(d.getDate()-n);d.setHours(h||10,15,0,0);return d.toISOString()}
+function sampleCards(){
+  var base="/home/you/projects/";
+  return [
+    {id:"sample-cache",title:"Switch the cache from JSON files to SQLite?",project:"weather-bot",area:"Storage",impact:"unblocks",minutes:5,folder:base+"weather-bot",
+      question:"The JSON cache rewrites the whole file on every save. SQLite writes one row. Switch now, or keep JSON until the cache gets bigger?",
+      pick:"Switch to SQLite with Python's built-in sqlite3 module.",why:"No new dependency, and one file holds 50,000 entries.",
+      unblocks:"The offline mode work and a faster start-up.",ifLeft:"Start-up stays slow (about 4 s) once the cache passes 5,000 entries.",where:"src/cache.py",added:daysAgo(1,9),status:"open"},
+    {id:"sample-retry",title:"Retry failed uploads on their own?",project:"photo-sync",area:"Uploads",impact:"unblocks",minutes:15,folder:base+"photo-sync",
+      question:"Uploads fail on bad Wi-Fi about once a day. Should the app retry by itself, and how many times?",
+      pick:"Retry 3 times: after 10 seconds, 1 minute, then 5 minutes.",why:"That covers short drops without flooding the server.",
+      unblocks:"The “sync on bad Wi-Fi” card.",ifLeft:"A failed upload stays failed until you press Sync again.",where:"app/upload.ts, line 88",added:daysAgo(0,8),status:"open"},
+    {id:"sample-licence",title:"Which licence for the docs site?",project:"portfolio-site",area:"Docs",impact:"better",minutes:5,folder:base+"portfolio-site",
+      question:"The docs have no licence, so nobody may legally reuse them. Which licence do you want?",
+      pick:"CC BY 4.0 for the text, MIT for the code samples.",why:"People can reuse both if they credit you.",
+      unblocks:"",ifLeft:"Others cannot reuse the docs or the code samples.",where:"",added:daysAgo(2),status:"open"},
+    {id:"sample-dark",title:"Add a dark mode to the settings page?",project:"photo-sync",area:"Settings",impact:"better",minutes:30,folder:base+"photo-sync",
+      question:"Three users asked for dark mode. Your time: about 30 minutes to check the screenshots.",
+      pick:"Follow the system setting, with a manual switch.",why:"Most people never change it; the switch helps the rest.",
+      unblocks:"",ifLeft:"The settings page stays light only.",where:"https://example.com/issues/42",added:daysAgo(3),status:"open"},
+    {id:"sample-css",title:"Delete 3 CSS files that nothing uses?",project:"portfolio-site",area:"Clean-up",impact:"tidy",minutes:2,folder:base+"portfolio-site",
+      question:"old.css, theme-2019.css and print-old.css are not linked from any page.",
+      pick:"Delete the 3 files.",why:"I searched every template and script: nothing loads them. Git keeps a copy.",
+      unblocks:"",ifLeft:"Nothing breaks. The files stay as clutter.",where:"public/css/",added:daysAgo(4),status:"open"},
+    {id:"sample-rename",title:"Rename utils.py to text_tools.py?",project:"weather-bot",area:"Clean-up",impact:"tidy",minutes:2,folder:base+"weather-bot",
+      question:"utils.py now holds only text helpers. A clearer name helps the next reader.",
+      pick:"Rename it and update the 4 imports.",why:"One small commit, and the tests cover all 4 imports.",
+      unblocks:"",ifLeft:"Nothing breaks. The name stays vague.",where:"src/utils.py",added:daysAgo(6),status:"open"},
+    {id:"sample-runner",title:"Upgrade the test runner to the new major version?",project:"weather-bot",area:"Tests",impact:"better",minutes:5,folder:base+"weather-bot",
+      question:"The new version runs the tests 40% faster. Two config keys were renamed.",
+      pick:"Upgrade and rename the two keys.",why:"The changelog lists no other breaking change for this project.",
+      unblocks:"",ifLeft:"Tests stay slower. Security fixes stop next year.",where:"pyproject.toml",added:daysAgo(2),status:"yes",answer:"",answeredAt:daysAgo(0,7)},
+    {id:"sample-mono",title:"Move the three projects into one repository?",project:"portfolio-site",area:"Repo",impact:"better",minutes:60,folder:base+"portfolio-site",
+      question:"The sites share a header and a colour file. One repository would keep them in step.",
+      pick:"Not yet. Revisit when a second site needs the shared code.",why:"Moving now costs an hour and breaks the deploy links.",
+      unblocks:"",ifLeft:"The shared files stay copied in two places.",where:"",added:daysAgo(9),status:"later",answer:"After the spring release.",answeredAt:daysAgo(5)},
+    {id:"sample-dates",title:"Fix the date format in exported CSV files?",project:"photo-sync",area:"Export",impact:"unblocks",minutes:2,folder:base+"photo-sync",
+      question:"Exports write 12/09/26, which Excel reads as a month in some countries.",
+      pick:"Write dates as 2026-12-09 (ISO 8601).",why:"Every spreadsheet reads it the same way.",
+      unblocks:"The yearly report import.",ifLeft:"Some imported dates swap day and month.",where:"app/export.ts",added:daysAgo(5),status:"done",answeredAt:daysAgo(3),doneAt:daysAgo(2),result:"Dates now use ISO 8601 (2026-12-09). Added a test for it."}
+  ].map(function(v){return {id:v.id,file:v.id+".json",v:v,mtime:0,size:0}});
+}
+function startSample(){S.mode="sample";S.root=null;S.dir=null;S.cards=sampleCards();S.bad=0;S.updated=new Date();S.prevSeen=null;S.tab="open";msg("");render()}
+$("sampleBtn").onclick=$("sampleBtn2").onclick=function(){if(S.mode==="sample"){S.mode="none";S.cards=[];render();if(S.saved)$("reopenBtn").focus()}else startSample()};
+
+/* ---------- saving an answer ---------- */
+async function save(c,changes){
+  if(S.mode==="sample"){Object.keys(changes).forEach(function(k){if(changes[k]===null)delete c.v[k];else c.v[k]=changes[k]});return "sample"}
+  if(S.mode==="readonly"){
+    if(changes.status==="open")delete S.local[c.id];
+    else S.local[c.id]={status:changes.status,answer:changes.answer||"",answeredAt:changes.answeredAt};
+    store("local",JSON.stringify(S.local));return "local";
+  }
+  var h=await S.dir.getFileHandle(c.file),f=await h.getFile(),v=JSON.parse(await f.text());
+  if(!v||typeof v!=="object"||Array.isArray(v))throw new Error("the card file changed");
+  Object.keys(changes).forEach(function(k){if(changes[k]===null)delete v[k];else v[k]=changes[k]});
+  var w=await h.createWritable();await w.write(JSON.stringify(v,null,2)+"\n");await w.close();
+  var f2=await h.getFile();cache[c.file]=norm(c.file,v,f2.lastModified,f2.size);
+  S.cards=S.cards.map(function(x){return x.file===c.file?cache[c.file]:x});S.sig=sigOf();
+  return "file";
+}
+function answer(c,status,note,btns,quiet){
+  btns.forEach(function(b){b.disabled=true});
+  var ch={status:status,answer:note||null,answeredAt:status==="open"?null:new Date().toISOString()};
+  save(c,ch).then(function(where){
+    delete S.drafts[c.id];
+    render();
+    var title=" · "+(c.v.title||c.id),undo=status==="open"?null:function(){var cur=S.cards.filter(function(x){return x.file===c.file})[0]||c;answer(cur,"open","",[],true)};
+    if(quiet)toast(t("saved").open);
+    else if(where==="sample")toast(t("savedSample")+title,undo);
+    else if(where==="local"&&status!=="open")toast(t("savedLocal"),undo);
+    else toast(t("saved")[status]+title,undo);
+  },function(e){btns.forEach(function(b){b.disabled=false});toast(t("notSaved",e&&e.message||e),null,true)});
+}
+
+/* ---------- copying ---------- */
+function copy(text,box){
+  function fail(){if(box){box.hidden=false;box.value=text;box.focus();box.select()}toast(t("copyBlocked"),null,true)}
+  try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){toast(t("copied"))},fail);else fail()}catch(e){fail()}
+}
+function answersText(){
+  var lines=[t("answersHead"),""];
+  S.cards.forEach(function(c){if(!S.local[c.id])return;var v=view(c);
+    lines.push("- "+c.id+" (cards/"+c.file+"): "+v.status+(v.answer?" — "+String(v.answer).replace(/\s+/g," "):"")+" | "+v.title+" | answeredAt "+(v.answeredAt||""))});
+  return lines.join("\n");
+}
+function localCount(){return Object.keys(S.local).filter(function(id){return S.cards.some(function(c){return c.id===id})}).length}
+
+/* ---------- filters ---------- */
+function inProj(c){return S.proj==="all"||(str(c.v.project)||"—")===S.proj}
+function matchQ(v){if(!S.q)return true;return [v.title,v.question,v.pick,v.why,v.area,v.project,v.where,v.unblocks,v.ifLeft,v.answer,v.result].join(" ").toLowerCase().indexOf(S.q)>=0}
+function inTab(c){return bucket(view(c).status)===S.tab}
+
+/* ---------- plan ---------- */
+function makePlan(){
+  S.planIds={};
+  if(S.tab!=="open"||!S.time)return null;
+  var cands=S.cards.filter(function(c){var v=view(c);return inProj(c)&&bucket(v.status)==="open"&&matchQ(v)&&mins(v)<=S.time})
+    .sort(function(a,b){var x=view(a),y=view(b);return PRI[groupOf(x)]-PRI[groupOf(y)]||mins(x)-mins(y)||String(x.added||"").localeCompare(String(y.added||""))});
+  var used=0,pick=[];
+  cands.forEach(function(c){var m=mins(view(c));if(used+m<=S.time){pick.push(c);used+=m}});
+  pick.forEach(function(c,i){S.planIds[c.id]=i+1});
+  return {pick:pick,used:used};
+}
+function jumpTo(c){
+  var e=$("card-"+cssId(c.id));if(!e)return;
+  e.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");
+}
+function cssId(id){return String(id).replace(/[^A-Za-z0-9_-]/g,"_")}
+
+/* ---------- rendering ---------- */
+function renderSrc(){
+  var s=$("src");s.textContent="";
+  if(S.mode==="folder")parts(s,t("srcFolder",S.root.name,S.updated?S.updated.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):""));
+  else if(S.mode==="readonly")parts(s,t("srcRead",S.root.name));
+  else if(S.mode==="sample")s.textContent=t("srcSample");
+  var rb=$("reopenBtn");rb.hidden=!(S.saved&&S.mode==="none");if(S.saved)rb.textContent=t("reopen",S.saved.name);
+  $("sampleBtn").textContent=S.mode==="sample"?t("leaveSample"):t("trySample");
+  $("openBtn").classList.toggle("main",S.mode==="none"&&!S.saved);
+}
+function renderSummary(){
+  var box=$("summary");box.hidden=S.mode==="none";if(box.hidden)return;
+  var open=S.cards.filter(function(c){return inProj(c)&&bucket(view(c).status)==="open"});
+  var waiting=S.cards.filter(function(c){return inProj(c)&&bucket(view(c).status)==="answered"}).length;
+  var tot=open.reduce(function(s,c){return s+mins(view(c))},0);
+  var st=$("sumStack"),lg=$("sumLegend");st.textContent="";lg.textContent="";
+  if(!open.length){$("sumTotal").textContent="";$("sumSub").textContent=t("sumClear")+(waiting?t("sumWaiting",waiting):"");st.hidden=true;return}
+  st.hidden=false;
+  $("sumTotal").textContent=t("sumTotal",tot);$("sumSub").textContent=t("sumSub",open.length)+(waiting?" ·"+t("sumWaiting",waiting):"");
+  ["unblocks","better","tidy"].forEach(function(g){
+    var gs=open.filter(function(c){return groupOf(view(c))===g});if(!gs.length)return;
+    var gm=gs.reduce(function(s,c){return s+mins(view(c))},0);
+    var sp=el("span","g-"+g);sp.style.flexGrow=String(gm);sp.title=t("groups")[g][0]+": "+fmtMin(gm);st.appendChild(sp);
+    var l=el("span","g-"+g);l.appendChild(el("i"));l.appendChild(document.createTextNode(t("groups")[g][0]+" "));l.appendChild(el("b",null,String(gs.length)));l.appendChild(document.createTextNode(" · "+fmtMin(gm)));lg.appendChild(l);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-plan]"),function(b){b.setAttribute("aria-pressed",String(S.tab==="open"&&S.time===+b.dataset.plan))});
+}
+function renderBar(){
+  var bar=$("bar");bar.hidden=S.mode==="none";if(bar.hidden)return;
+  var counts={open:0,answered:0,later:0,done:0};
+  S.cards.forEach(function(c){if(inProj(c))counts[bucket(view(c).status)]++});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-count]"),function(s){var n=counts[s.dataset.count];s.textContent=String(n);s.hidden=!n});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){b.setAttribute("aria-pressed",String(b.dataset.tab===S.tab))});
+  var names={};S.cards.forEach(function(c){var p=str(c.v.project)||"—";names[p]=(names[p]||0)+1});
+  var keys=Object.keys(names).sort(function(a,b){return names[b]-names[a]||a.localeCompare(b)});
+  if(S.proj!=="all"&&!names[S.proj])keys.push(S.proj);
+  var ps=$("projSel");ps.textContent="";
+  [["all",t("allProjects")+" ("+S.cards.length+")"]].concat(keys.map(function(k){return [k,k+" ("+(names[k]||0)+")"]})).forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];op.selected=o[0]===S.proj;ps.appendChild(op)});
+  $("projField").classList.toggle("on",S.proj!=="all");
+  $("projField").hidden=keys.length<2&&S.proj==="all";
+  var ts=$("timeSel");ts.textContent="";
+  [0,2,5,15,30,60].forEach(function(m){var op=el("option",null,m?t("upTo",m):t("anyTime"));op.value=String(m);op.selected=m===S.time;ts.appendChild(op)});
+  $("timeField").hidden=S.tab!=="open";$("timeField").classList.toggle("on",!!S.time);
+  var all=S.cards.filter(inTab),shown=all.filter(function(c){var v=view(c);return inProj(c)&&matchQ(v)&&(S.tab!=="open"||!S.time||mins(v)<=S.time)}).length;
+  var sh=$("shown");sh.textContent="";
+  var filtered=S.proj!=="all"||S.q||(S.tab==="open"&&S.time);
+  if(filtered&&all.length)parts(sh,t("showing",shown,all.length));
+}
+function renderBanner(){
+  var b=$("banner");b.textContent="";b.hidden=true;
+  if(S.mode==="sample"){b.hidden=false;b.appendChild(el("p",null,t("sampleBanner")));var x=el("button","b",t("leaveSample"));x.type="button";x.onclick=function(){$("sampleBtn").click()};b.appendChild(x)}
+  else if(S.mode==="readonly"){
+    b.hidden=false;b.appendChild(el("p",null,t("roBanner")));
+    var n=localCount();
+    var box=el("textarea","copybox");box.readOnly=true;box.hidden=true;box.setAttribute("aria-label",t("copyAnswers",n));
+    if(n){var cb=el("button","b yes",t("copyAnswers",n));cb.type="button";cb.onclick=function(){copy(answersText(),box)};b.appendChild(cb)}
+    var rb=el("button","b",t("roRefresh"));rb.type="button";rb.onclick=function(){$("dirInput").click()};b.appendChild(rb);
+    b.appendChild(box);
+  }
+  if(S.bad&&S.mode!=="none"){b.hidden=false;b.appendChild(el("p",null,t("badFiles",S.bad)))}
+}
+function renderPlan(plan){
+  var box=$("plan");box.textContent="";box.hidden=!plan;if(!plan)return;
+  var h=el("div","plan-h");h.appendChild(el("strong",null,t("planHead",S.time)));
+  h.appendChild(el("span",null,plan.pick.length?t("planSub",plan.pick.length,plan.used,S.time):t("planNone",S.time)));box.appendChild(h);
+  if(!plan.pick.length)return;
+  var tr=el("div","track");
+  plan.pick.forEach(function(c,i){var v=view(c),m=mins(v),b=el("button","g-"+groupOf(v),"#"+(i+1)+" "+v.title);b.type="button";
+    b.style.flex="0 0 calc("+(100*m/S.time).toFixed(2)+"% - 3px)";b.title=v.title+" · "+fmtMin(m);b.onclick=function(){jumpTo(c)};tr.appendChild(b)});
+  if(S.time-plan.used>0)tr.appendChild(el("span","free",t("planFree",S.time-plan.used)));
+  box.appendChild(tr);
+}
+function drow(label,text,cls){var r=el("div","drow");r.appendChild(el("span",null,label));var s=el("span",cls||null);if(typeof text==="string")s.textContent=text;else s.appendChild(text);r.appendChild(s);return r}
+function card(c){
+  var v=view(c),st=v.status||"open",b=bucket(st),g=groupOf(v),title=str(v.title)||c.id;
+  var a=el("article","card g-"+g+(st==="done"?" s-done":""));a.id="card-"+cssId(c.id);
+  var top=el("div","ctop"),m=el("div","mins");m.appendChild(el("b",null,String(mins(v))));m.appendChild(el("small",null,t("min")));m.title=fmtMin(mins(v));top.appendChild(m);
+  var head=el("div","chead");head.appendChild(el("h3","title",title));
+  var tags=el("div","tags");
+  if(b!=="done"&&S.prevSeen&&!S.prevSeen[c.id])tags.appendChild(el("span","tag new",t("isNew")));
+  if(S.planIds[c.id])tags.appendChild(el("span","tag inplan",t("inPlan",S.planIds[c.id])));
+  if(S.proj==="all"&&str(v.project))tags.appendChild(el("span","tag",str(v.project)));
+  if(str(v.area))tags.appendChild(el("span","tag",str(v.area)));
+  if(v.added){var ad=el("span","tag",t("added",ago(v.added)));ad.title=isoDay(v.added);tags.appendChild(ad)}
+  head.appendChild(tags);top.appendChild(head);a.appendChild(top);
+
+  if(st==="done"&&str(v.result)){var rs=el("div","result");rs.appendChild(el("span","lbl",t("result")));rs.appendChild(document.createTextNode(str(v.result)));a.appendChild(rs)}
+  if(st!=="done"&&str(v.sweepNote)){var sn=el("div","snote");sn.appendChild(el("span","lbl",t("sweepNote")));sn.appendChild(document.createTextNode(str(v.sweepNote)));a.appendChild(sn)}
+  var f=el("div","facts");
+  var u=el("div");if(str(v.unblocks)){u.appendChild(el("b",null,t("unblocks")+" "));u.appendChild(document.createTextNode(str(v.unblocks)))}else u.textContent=t("blocksNothing");f.appendChild(u);
+  if(str(v.ifLeft)){var il=el("div");il.appendChild(el("b",null,t("ifLeft")+" "));il.appendChild(document.createTextNode(str(v.ifLeft)));f.appendChild(il)}
+  a.appendChild(f);
+  if(st!=="done"&&str(v.pick)){var p=el("div","pick");p.appendChild(el("span","lbl",t("pick")));p.appendChild(document.createTextNode(str(v.pick)+" "));if(str(v.why))p.appendChild(el("span","why",str(v.why)));a.appendChild(p)}
+
+  var det=el("div","details");det.id="det-"+cssId(c.id);det.hidden=!S.open[c.id];
+  if(str(v.question))det.appendChild(drow(t("dQuestion"),str(v.question)));
+  if(st==="done"&&str(v.pick))det.appendChild(drow(t("dPick"),str(v.pick)));
+  if(str(v.where)){var url=safeUrl(str(v.where));if(url){var lk=el("a",null,url);lk.href=url;lk.target="_blank";lk.rel="noopener noreferrer";det.appendChild(drow(t("dWhere"),lk))}else det.appendChild(drow(t("dWhere"),str(v.where),"mono"))}
+  if(str(v.folder))det.appendChild(drow(t("dFolder"),str(v.folder),"mono"));
+  if(v.answeredAt&&b!=="open")det.appendChild(drow(t("dAnswered"),isoDay(v.answeredAt)));
+  if(v.doneAt)det.appendChild(drow(t("dDone"),isoDay(v.doneAt)));
+  if(S.mode!=="sample")det.appendChild(drow(t("dFile"),"cards/"+c.file,"mono"));
+
+  var acts=el("div","row-acts"),tools=el("span","tools");
+  var dt=el("button","lnk",S.open[c.id]?t("hideDetails"):t("details"));dt.type="button";dt.setAttribute("aria-expanded",String(!!S.open[c.id]));dt.setAttribute("aria-controls",det.id);
+  dt.onclick=function(){S.open[c.id]=!S.open[c.id];det.hidden=!S.open[c.id];dt.textContent=S.open[c.id]?t("hideDetails"):t("details");dt.setAttribute("aria-expanded",String(!!S.open[c.id]))};
+  var box=el("textarea","copybox");box.readOnly=true;box.hidden=true;box.setAttribute("aria-label",t("copyPrompt"));
+  if(b==="open"||st==="later"){
+    var own=el("div","own"),inp=el("input"),send=el("button","b",t("send"));
+    inp.type="text";inp.id="own-"+cssId(c.id);inp.placeholder=t("ownPh");inp.maxLength=1000;inp.setAttribute("aria-label",t("ownLabel",title));inp.value=S.drafts[c.id]||"";
+    inp.oninput=function(){S.drafts[c.id]=inp.value};send.type="button";
+    var yes=el("button","b yes",t("yes")),no=el("button","b",t("no")),later=el("button","b",st==="later"?t("stillLater"):t("later"));
+    [yes,no,later].forEach(function(x){x.type="button"});yes.title=t("yesTitle");
+    var all=[yes,no,later,send];
+    yes.onclick=function(){answer(c,"yes",inp.value.trim(),all)};
+    no.onclick=function(){answer(c,"no",inp.value.trim(),all)};
+    later.onclick=function(){answer(c,"later",inp.value.trim(),all)};
+    function sendOwn(){var x=inp.value.trim();if(!x){toast(t("typeFirst"),null,true);inp.focus();return}answer(c,"other",x,all)}
+    send.onclick=sendOwn;inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();sendOwn()}});
+    acts.appendChild(yes);acts.appendChild(no);acts.appendChild(later);
+    if(st==="later"&&str(v.answer))acts.appendChild(el("span","quote","“"+str(v.answer)+"”"));
+    own.appendChild(inp);own.appendChild(send);
+    var cp=el("button","lnk",t("copyPrompt"));cp.type="button";cp.onclick=function(){copy(t("promptText",Object.assign({},v,{title:title}),c.file),box)};tools.appendChild(cp);
+    tools.appendChild(dt);acts.appendChild(tools);a.appendChild(acts);a.appendChild(own);
+  }else{
+    acts.appendChild(el("span","pill st-"+(t("words")[st]?st:"other"),t("words")[st]||st));
+    if(str(v.answer))acts.appendChild(el("span","quote","“"+str(v.answer)+"”"));
+    if(st!=="done"){var un=el("button","b",t("undo"));un.type="button";un.onclick=function(){answer(c,"open","",[un],true)};acts.appendChild(un)}
+    tools.appendChild(dt);acts.appendChild(tools);a.appendChild(acts);
+  }
+  a.appendChild(box);a.appendChild(det);
+  return a;
+}
+function groupHead(cls,name,sub,tot){var h=el("div","gh "+cls);h.appendChild(el("h2",null,name));h.appendChild(el("span","sub",sub));if(tot)h.appendChild(el("span","tot",tot));return h}
+function renderList(){
+  var list=$("list");list.textContent="";
+  if(S.mode==="none")return;
+  var mine=S.cards.filter(function(c){return inProj(c)&&inTab(c)&&matchQ(view(c))});
+  var emptyKey={open:"emptyOpen",answered:"emptyAnswered",later:"emptyLater",done:"emptyDone"}[S.tab];
+  if(!mine.length){list.appendChild(el("p","empty",S.q?t("emptySearch",S.q):t(emptyKey)));return}
+  var sortAdded=function(a,b){return String(view(a).added||"").localeCompare(String(view(b).added||""))};
+  if(S.tab!=="open"){
+    var hk={answered:["hWaiting","hWaitingSub"],later:["hLater","hLaterSub"],done:["hDone","hDoneSub"]}[S.tab];
+    var cls=S.tab==="done"?"s-done":S.tab==="later"?"g-tidy":"g-better";
+    var h=groupHead(cls,t(hk[0]),t(hk[1]));if(S.tab==="done")h.style.setProperty("--gc","var(--done)");list.appendChild(h);
+    var grid=el("div","cards");list.appendChild(grid);
+    mine.slice().sort(S.tab==="done"?function(a,b){return String(view(b).doneAt||"").localeCompare(String(view(a).doneAt||""))}:S.tab==="answered"?function(a,b){return String(view(a).answeredAt||"").localeCompare(String(view(b).answeredAt||""))}:sortAdded)
+      .forEach(function(c){grid.appendChild(card(c))});
+    return;
+  }
+  var shown=mine.filter(function(c){return !S.time||mins(view(c))<=S.time});
+  if(!shown.length)list.appendChild(el("p","empty",t("emptyTime",S.time)));
+  ["unblocks","better","tidy"].forEach(function(g){
+    var cs=shown.filter(function(c){return groupOf(view(c))===g}).sort(function(a,b){return mins(view(a))-mins(view(b))||sortAdded(a,b)});
+    if(!cs.length)return;
+    var tot=cs.reduce(function(s,c){return s+mins(view(c))},0);
+    list.appendChild(groupHead("g-"+g,t("groups")[g][0],t("groups")[g][1],t("cardsMin",cs.length,tot)));
+    var grid=el("div","cards");cs.forEach(function(c){grid.appendChild(card(c))});list.appendChild(grid);
+  });
+  var hidden=mine.length-shown.length;
+  if(hidden&&shown.length)list.appendChild(el("p","more",t("moreTime",hidden,S.time)));
+}
+function render(){
+  var ae=document.activeElement,fid=ae&&ae.id,sel=null;
+  try{if(ae&&ae.tagName==="INPUT"&&ae.type==="text")sel=[ae.selectionStart,ae.selectionEnd]}catch(e){}
+  if(S.mode!=="none"&&!S.prevSeen){
+    var key="seen-"+S.mode+"-"+(S.root?S.root.name:"sample");
+    try{S.prevSeen=JSON.parse(recall(key)||"null")}catch(e){S.prevSeen=null}
+    if(!S.prevSeen)S.prevSeen=null;
+    S.seenKey=key;
+  }
+  if(S.seenKey&&S.mode!=="none"&&S.mode!=="sample"){var ids={};S.cards.forEach(function(c){ids[c.id]=1});store(S.seenKey,JSON.stringify(ids))}
+  $("intro").hidden=S.mode!=="none";
+  renderSrc();renderSummary();renderBar();renderBanner();
+  var plan=makePlan();renderPlan(plan);renderList();
+  if(fid&&fid!==(document.activeElement&&document.activeElement.id)){var e=$(fid);if(e){e.focus();if(sel)try{e.setSelectionRange(sel[0],sel[1])}catch(x){}}}
+}
+
+/* ---------- controls ---------- */
+Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){b.onclick=function(){S.tab=b.dataset.tab;render()}});
+$("projSel").onchange=function(){S.proj=this.value;store("project",S.proj);render()};
+$("timeSel").onchange=function(){S.time=+this.value;store("time",String(S.time));render()};
+var qT=0;$("q").addEventListener("input",function(e){clearTimeout(qT);qT=setTimeout(function(){S.q=e.target.value.trim().toLowerCase();render()},120)});
+Array.prototype.forEach.call(document.querySelectorAll("[data-plan]"),function(b){b.onclick=function(){
+  var m=+b.dataset.plan;S.tab="open";S.time=S.time===m?0:m;store("time",String(S.time));render();
+  if(S.time){var p=$("plan");if(!p.hidden)p.scrollIntoView({behavior:"smooth",block:"center"})}
+}});
+document.addEventListener("keydown",function(e){
+  var tg=e.target&&e.target.tagName;
+  if(e.key==="/"&&tg!=="INPUT"&&tg!=="TEXTAREA"&&tg!=="SELECT"&&S.mode!=="none"){e.preventDefault();$("q").focus()}
+  if(e.key==="Escape"&&e.target===$("q")&&$("q").value){$("q").value="";S.q="";render()}
+});
+
+/* ---------- start ---------- */
+render();
+idbGet("root").then(async function(h){
+  if(!h||S.mode!=="none")return;
+  S.saved=h;renderSrc();
+  try{if(await h.queryPermission({mode:"readwrite"})==="granted")useRoot(h)}catch(e){}
+}).catch(function(){});
+if(/[?&]sample\b/.test(location.search))startSample();
+
+/* For automated tests and tools: open a folder handle without the picker. */
+window.decisionInbox={useFolder:useRoot,refresh:refresh};
+})();
+</script>
+</body>
+</html>

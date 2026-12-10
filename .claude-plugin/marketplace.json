@@ -1,0 +1,15 @@
+{
+  "name": "lyruko",
+  "description": "Claude Code plugins by Lyruko",
+  "owner": {
+    "name": "Lyruko",
+    "url": "https://github.com/Lyruko"
+  },
+  "plugins": [
+    {
+      "name": "decision-inbox",
+      "source": "./",
+      "description": "Park decisions that can wait as cards in a local folder, answer them in a calm web page, then sweep: Claude acts on your answers."
+    }
+  ]
+}
